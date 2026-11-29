@@ -1,6 +1,5 @@
 #include <iostream>
 #include "ftpServerCLI.h"
-#include "ftptcpserver.h"
 using namespace std;
 
 ftpServerCLI::ftpServerCLI():CmdLineInterface("Ftp>"){

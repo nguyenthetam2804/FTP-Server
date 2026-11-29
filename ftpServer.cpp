@@ -1,4 +1,4 @@
-#include "ftptcpserver.h"
+#include "ftpServer.h"
 #include "ftpServerConfig.h"
 #include "ftpSession.h"
 #include <iostream>
@@ -19,6 +19,8 @@ void FtpTcpServer::initCmd(){
     addCmd("PASS",FUNC_CAST(&ftpSession::doPass));
     addCmd("PASV", FUNC_CAST(&ftpSession::doPasv));
     addCmd("LIST", FUNC_CAST(&ftpSession::doList));
+    addCmd("TYPE", FUNC_CAST(&ftpSession::doType));
+    addCmd("STOR", FUNC_CAST(&ftpSession::doStor));
 }
 int FtpTcpServer::readCmd(TcpSocket& slave, string& cmdLine){
     try{
@@ -73,4 +75,3 @@ void FtpTcpServer::startNewSession(TcpSocket slave){
     slave.close();
     cout<<"Client disconnected"<<endl;
 }
-
