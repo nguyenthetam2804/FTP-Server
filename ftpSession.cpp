@@ -1,10 +1,12 @@
 #include <string>
 #include <iostream>
+#include <algorithm>
+#include <fstream>
+#include <filesystem>
 #include "ftpSession.h"
 #include "ftpDirectoryAccount.h"
-#include <algorithm>
-
 using namespace std;
+namespace fs = filesystem;
 
 ftpSession::ftpSession(TcpSocket& slave, ServerConfig* conf) : Session(slave, conf) {
     currentUserRoot = "";
@@ -59,6 +61,7 @@ void ftpSession::doUser(string cmd_argv[], int cmd_argc) {
     string mesg = "331 Username okay\r\n";
     slave.send(mesg.c_str(), (int)mesg.length());
 }
+
 void ftpSession::doPass(string cmd_argv[], int cmd_argc){
     cout<<"[AUTH] PASS ******" << endl;
     if(cmd_argc < 2){
@@ -80,6 +83,7 @@ void ftpSession::doPass(string cmd_argv[], int cmd_argc){
     string mesg = "230 Login successful\r\n";
     slave.send(mesg.c_str(),(int)mesg.length());
 }
+
 void ftpSession::doPasv(string cmd_argv[], int cmd_argc){
     if(val->status != STATUS_LOGGEDIN){
         string mesg = "530 Please login first\r\n";
@@ -152,3 +156,156 @@ void ftpSession::doPasv(string cmd_argv[], int cmd_argc){
         slave.send(msg426.c_str(), (int)msg426.length());
     }
     }
+
+void ftpSession::doType(string cmd_argv[], int cmd_argc){
+    if(val->status != STATUS_LOGGEDIN){
+        string mesg = "530 Please login first\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        return;
+    }
+    if(cmd_argc < 2){
+        string mesg ="501 Syntax error\r\n";
+        slave.send(mesg.c_str(),(int)mesg.length());
+        return;
+    }
+    string mode = cmd_argv[1];
+    if(mode == "I"){
+        string mesg ="200 Type set to I\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+    }
+    else{
+        string mesg = "504 Command not implemented\r\n";
+        slave.send(mesg.c_str(),(int)mesg.length());
+    }
+}
+
+static fs::path resolveUniquePath(const fs::path& candidate){
+    if(!fs::exists(candidate)) return candidate;
+    fs::path parent = candidate.parent_path();
+    string stem = candidate.stem().string(); //lấy tên
+    string ext = candidate.extension().string(); //lấy đuôi, remain "."
+    int idx =1;
+    while(true){
+        string nextName = stem + "(" + to_string(idx) + ")" + ext;
+        fs::path nextPath = parent / nextName;
+        if(!fs::exists(nextPath)){
+            return nextPath;
+        }
+        idx++;
+    }
+}
+
+void ftpSession::doStor(string cmd_argv[], int cmd_argc){
+    if(val->status != STATUS_LOGGEDIN){
+        string mesg = "530 Please login first\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        return;
+    }
+    if (!isPasvMode || dataMaster == nullptr) {
+        string mesg = "425 Use PASV first\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        return;
+    }
+    if(cmd_argc < 2 || cmd_argv[1].empty()){
+        string mesg = "501 Missing file name\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        return;
+    }
+    string remotePath;
+    for(int i = 1; i< cmd_argc; i++){
+        if(i>1) remotePath += " ";
+        remotePath += cmd_argv[i];
+    }
+    if(!ftpDirectoryAccount::isSafePath(remotePath)){
+        string mesg = "550 Invalid path\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        return;
+    }
+    while(!remotePath.empty() && remotePath.front()=='/'){
+        remotePath.erase(remotePath.begin());
+    }
+    fs::path rootPath = fs::weakly_canonical(fs::path(this->currentUserRoot));
+    fs::path targetPath = fs::weakly_canonical(rootPath / fs::u8path(remotePath));
+
+    auto rootStr = rootPath.string();
+    auto targetStr = targetPath.string();
+    if(targetStr.rfind(rootStr, 0) != 0){
+        if(dataMaster != nullptr){
+            dataMaster->close();
+            delete dataMaster;
+            dataMaster = nullptr;
+        }
+        isPasvMode = false;
+        string mesg ="550 Access denied\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        return;
+    }
+    if(fs::exists(targetPath) &&  fs::is_directory(targetPath)){
+        if(dataMaster != nullptr){
+            dataMaster->close();
+            delete dataMaster;
+            dataMaster = nullptr;
+        }
+        isPasvMode = false;
+        string mesg = "550 Target path is a directory\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        return;
+    }
+    fs::path finalPath = resolveUniquePath(targetPath);
+    if(finalPath.filename().empty()){
+        if(dataMaster!= nullptr){
+            dataMaster->close();
+            delete dataMaster;
+            dataMaster=nullptr;
+        }
+        isPasvMode = false;
+        string mesg = "550 Invalid file path\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        return;
+    }
+    try{
+        if(finalPath.has_parent_path()) fs::create_directories(finalPath.parent_path());
+    
+    ofstream outFile(finalPath, ios::binary);
+    if(!outFile.is_open()){
+        if(dataMaster!= nullptr){
+            dataMaster->close();
+            delete dataMaster;
+            dataMaster=nullptr;
+        }
+        isPasvMode = false;
+        string mesg = "550 Cannot open file for writing\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        return;
+    }
+    string mesg150 = "150 Opening data connection\r\n";
+    slave.send(mesg150.c_str(), (int)mesg150.length());
+    TcpSocket dataSlave = dataMaster->accept();
+    char buf[8192];
+    while(true){
+        int n =dataSlave.recv(buf, sizeof(buf));
+        if(n<=0) break;
+        outFile.write(buf,n);
+        if(!outFile) throw SocketException("Failed to writing to local disk", false);
+    }
+    outFile.close();
+    dataSlave.close();
+    dataMaster->close();
+    delete dataMaster;
+    dataMaster= nullptr;
+    isPasvMode=false;
+    string mesg226 = "226 Transfer complete\r\n";
+    slave.send(mesg226.c_str(), (int)mesg226.length()); 
+}
+catch (SocketException& e){
+    cerr << "[ERROR] doStor: " << e.what() << endl;
+    if(dataMaster != nullptr){
+        dataMaster -> close();
+        delete dataMaster;
+        dataMaster = nullptr;
+    }
+    isPasvMode=false;
+    string mesg = "426 Connection closed; transfer aborted\r\n";
+    slave.send(mesg.c_str(), (int)mesg.length());
+}
+}
