@@ -6,15 +6,15 @@
 #include <sstream>
 using namespace std;
 
-FtpTcpServer::FtpTcpServer(unsigned short port):TCPServer(port){
+FtpServer::FtpServer(unsigned short port):TCPServer(port){
     this -> conf = new ftpServerConfig();
     this-> conf -> loadAccountsFromFile("ftpAccount.conf");
     initCmd();
 }
-FtpTcpServer::~FtpTcpServer(){
+FtpServer::~FtpServer(){
     delete conf;
 }
-void FtpTcpServer::initCmd(){
+void FtpServer::initCmd(){
     addCmd("USER",FUNC_CAST(&ftpSession::doUser));
     addCmd("PASS",FUNC_CAST(&ftpSession::doPass));
     addCmd("PASV", FUNC_CAST(&ftpSession::doPasv));
@@ -22,7 +22,7 @@ void FtpTcpServer::initCmd(){
     addCmd("TYPE", FUNC_CAST(&ftpSession::doType));
     addCmd("STOR", FUNC_CAST(&ftpSession::doStor));
 }
-int FtpTcpServer::readCmd(TcpSocket& slave, string& cmdLine){
+int FtpServer::readCmd(TcpSocket& slave, string& cmdLine){
     try{
         char cmdBuffer[SERVER_CMD_BUF_LEN];
         int byteRead = slave.recvLine(cmdBuffer, SERVER_CMD_BUF_LEN);
@@ -39,7 +39,7 @@ int FtpTcpServer::readCmd(TcpSocket& slave, string& cmdLine){
         return -1;
     }
 }
-unsigned short FtpTcpServer::parseCmd(const string& cmdLine, string cmd_argv[], int& cmd_argc){
+unsigned short FtpServer::parseCmd(const string& cmdLine, string cmd_argv[], int& cmd_argc){
     cmd_argc =0;
     istringstream iss(cmdLine); //tương tự với strtok
     while (cmd_argc < SERVER_CMD_ARG_NUM && iss >> cmd_argv[cmd_argc]){
@@ -55,7 +55,7 @@ unsigned short FtpTcpServer::parseCmd(const string& cmdLine, string cmd_argv[], 
     return SERVER_CMD_UNKNOWN;
 
 }
-void FtpTcpServer::startNewSession(TcpSocket slave){
+void FtpServer::startNewSession(TcpSocket slave){
     cout<<"[CONNECT] Client connected:"<<slave.getRemoteAddress()<<":"<<slave.getRemotePort()<<endl;
     ftpSession session(slave, this->conf);
     string cmdLine;

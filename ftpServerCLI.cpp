@@ -3,7 +3,7 @@
 using namespace std;
 
 ftpServerCLI::ftpServerCLI():CmdLineInterface("Ftp>"){
-    ftpServer = new FtpTcpServer();
+    ftpServer = new FtpServer();
     initCmd();
 }
 ftpServerCLI::~ftpServerCLI(){
@@ -50,10 +50,10 @@ void ftpServerCLI::doStatus(string cmd_argv[], int cmd_argc){
 }
 void ftpServerCLI::doHelp(string cmd_argv[], int cmd_argc){
     if(cmd_argc == 1 ){
-        cout<<"1.Start \n"
-            <<"2.Stop \n"
-            <<"3.Status \n"
-            <<"4.Quit \n"
-            <<"5.Help \n";
+        cout<<"1.start \n"
+            <<"2.stop \n"
+            <<"3.status \n"
+            <<"4.quit \n"
+            <<"5.help \n";
     }
 }

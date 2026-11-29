@@ -1,10 +1,10 @@
 #ifndef _FTP_TCP_SERVER_H_
 #define _FTP_TCP_SERVER_H_
 #include "severSocket/tcpserver.h"
-class FtpTcpServer : public TCPServer{
+class FtpServer : public TCPServer{
     public:
-    FtpTcpServer(unsigned short port = 21);
-    ~FtpTcpServer();
+    FtpServer(unsigned short port = 21);
+    ~FtpServer();
     protected:
     void startNewSession(TcpSocket slave) override;
     void initCmd() override;

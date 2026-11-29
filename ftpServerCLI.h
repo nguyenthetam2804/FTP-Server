@@ -2,7 +2,7 @@
 #include "ftpServer.h"
 class ftpServerCLI : public CmdLineInterface{
     private:
-    FtpTcpServer* ftpServer;
+    FtpServer* ftpServer;
     public:
     ftpServerCLI();
     ~ftpServerCLI();

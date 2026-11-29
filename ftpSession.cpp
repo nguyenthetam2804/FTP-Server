@@ -106,7 +106,7 @@ void ftpSession::doPasv(string cmd_argv[], int cmd_argc){
         string ip = slave.getLocalAddress();
         replace(ip.begin(), ip.end(), '.', ',');
         string mesg = "227 Entering Passive Mode (" + ip + "," + to_string(p1) + "," + to_string(p2) + ")\r\n";
-        cout<<"PASV"<<mesg;
+        cout<<"PASV "<<mesg;
         isPasvMode = true;
         slave.send(mesg.c_str(), (int)mesg.length());
     }catch (SocketException& e) {
@@ -134,7 +134,7 @@ void ftpSession::doPasv(string cmd_argv[], int cmd_argc){
         slave.send(msg150.c_str(), (int)msg150.length());
 
         TcpSocket dataSlave = dataMaster->accept();
-        cout << "[LIST] Data connection established" << endl;
+        cout << "[LIST] Data connection established"<< endl;
 
         string dirList = ftpDirectoryAccount::getDirectoryList(this->currentUserRoot);
         if (!dirList.empty()) {
@@ -295,7 +295,8 @@ void ftpSession::doStor(string cmd_argv[], int cmd_argc){
     dataMaster= nullptr;
     isPasvMode=false;
     string mesg226 = "226 Transfer complete\r\n";
-    slave.send(mesg226.c_str(), (int)mesg226.length()); 
+    slave.send(mesg226.c_str(), (int)mesg226.length());
+    cout<<"[STOR] Received a file from user: "<<val->username<<endl;
 }
 catch (SocketException& e){
     cerr << "[ERROR] doStor: " << e.what() << endl;
