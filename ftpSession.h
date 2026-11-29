@@ -33,6 +33,8 @@ public:
     void doPass(string cmd_argv[], int cmd_argc);
     void doPasv(string cmd_argv[], int cmd_argc);
     void doList(string cmd_argv[], int cmd_argc);
+    void doType(string cmd_argv[], int cmd_argc);
+    void doStor(string cmd_argv[], int cmd_argc);
 };
 
 #endif // FTPSESSION_H
