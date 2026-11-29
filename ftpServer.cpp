@@ -1,4 +1,4 @@
-#include "ftptcpserver.h"
+#include "ftpServer.h"
 #include "ftpServerConfig.h"
 #include "ftpSession.h"
 #include <iostream>
@@ -17,6 +17,10 @@ FtpTcpServer::~FtpTcpServer(){
 void FtpTcpServer::initCmd(){
     addCmd("USER",FUNC_CAST(&ftpSession::doUser));
     addCmd("PASS",FUNC_CAST(&ftpSession::doPass));
+    addCmd("PASV", FUNC_CAST(&ftpSession::doPasv));
+    addCmd("LIST", FUNC_CAST(&ftpSession::doList));
+    addCmd("TYPE", FUNC_CAST(&ftpSession::doType));
+    addCmd("STOR", FUNC_CAST(&ftpSession::doStor));
 }
 int FtpTcpServer::readCmd(TcpSocket& slave, string& cmdLine){
     try{
