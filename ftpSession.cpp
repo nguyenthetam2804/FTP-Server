@@ -310,3 +310,8 @@ catch (SocketException& e){
     slave.send(mesg.c_str(), (int)mesg.length());
 }
 }
+void ftpSession::doQuit(string cmd_argv[], int cmd_argc) {
+    string mesg = "221 Goodbye\r\n";
+    slave.send(mesg.c_str(), (int)mesg.length());
+    this->quitSession = true;
+}

@@ -21,6 +21,7 @@ void FtpServer::initCmd(){
     addCmd("LIST", FUNC_CAST(&ftpSession::doList));
     addCmd("TYPE", FUNC_CAST(&ftpSession::doType));
     addCmd("STOR", FUNC_CAST(&ftpSession::doStor));
+    addCmd("QUIT", FUNC_CAST(&ftpSession::doQuit));
 }
 int FtpServer::readCmd(TcpSocket& slave, string& cmdLine){
     try{
