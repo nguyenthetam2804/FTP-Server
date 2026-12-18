@@ -106,6 +106,7 @@ void ftpSession::doPasv(string cmd_argv[], int cmd_argc){
         string ip = slave.getLocalAddress();
         replace(ip.begin(), ip.end(), '.', ',');
         string mesg = "227 Entering Passive Mode (" + ip + "," + to_string(p1) + "," + to_string(p2) + ")\r\n";
+        cout<<endl;
         cout<<"PASV "<<mesg;
         isPasvMode = true;
         slave.send(mesg.c_str(), (int)mesg.length());
@@ -209,6 +210,12 @@ void ftpSession::doStor(string cmd_argv[], int cmd_argc){
     if(cmd_argc < 2 || cmd_argv[1].empty()){
         string mesg = "501 Missing file name\r\n";
         slave.send(mesg.c_str(), (int)mesg.length());
+        if(dataMaster != nullptr){
+            dataMaster->close();
+            delete dataMaster;
+            dataMaster = nullptr;
+        }
+        isPasvMode = false;
         return;
     }
     string remotePath;
@@ -310,6 +317,97 @@ catch (SocketException& e){
     slave.send(mesg.c_str(), (int)mesg.length());
 }
 }
+
+void ftpSession::doRetr(string cmd_argv[], int cmd_argc){
+    if(val-> status != STATUS_LOGGEDIN){
+        string mesg = "530 Please login first\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        return;
+    }
+    if(!isPasvMode || dataMaster == nullptr){
+        string mesg = "425 Use PASV first\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        return;
+    }
+    if(cmd_argc < 2 || cmd_argv[1].empty()){
+        string mesg ="501 Missing file name\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+        if(dataMaster != nullptr){
+            dataMaster->close();
+            delete dataMaster;
+            dataMaster = nullptr;
+        }
+        isPasvMode = false;
+        return;
+    }
+    string remotePath;
+    for( int i =1; i< cmd_argc; i++){
+        if(i>1) remotePath += " ";
+        remotePath += cmd_argv[i];
+    }
+    string targetFile;
+    if(!ftpDirectoryAccount::resolveSafeFilePath(this->currentUserRoot, remotePath, targetFile)){
+        if(dataMaster != nullptr){
+            dataMaster -> close();
+            delete dataMaster;
+            dataMaster = nullptr;
+        }
+        isPasvMode = false;
+        string mesg = "550 File not found or access denied\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());  
+        return;
+    }
+    try{
+        ifstream inFile(targetFile, ios::binary);
+        if(!inFile.is_open()){
+            if(dataMaster != nullptr){
+                dataMaster->close();
+                delete dataMaster;
+                dataMaster = nullptr;
+            }
+            isPasvMode = false;
+            string mesg = "550 Cannot open file for reading\r\n";
+            slave.send(mesg.c_str(), (int)mesg.length());
+            return;
+        }
+        string mesg150 = "150 Opening data connection\r\n";
+        slave.send(mesg150.c_str(), (int)mesg150.length());
+        TcpSocket dataSlave = dataMaster->accept();
+        char buf[8192];
+        while(inFile){
+            inFile.read(buf, sizeof(buf));
+            streamsize byteRead = inFile.gcount();
+            if(byteRead <= 0) break;
+            int totalSent = 0;
+            while(totalSent < byteRead){
+                int sent = dataSlave.send(buf+ totalSent, (int)(byteRead - totalSent));
+                if(sent <= 0) throw SocketException("Failed to send file to client", false);
+                totalSent += sent;
+            }
+        }
+        inFile.close();
+        dataSlave.close();
+        dataMaster->close();
+        delete dataMaster;
+        dataMaster = nullptr;
+        isPasvMode = false;
+        string mesg226 = "226 Transfer complete\r\n";
+        slave.send(mesg226.c_str(), (int)mesg226.length());
+        cout<<"[RETR] Sent a file to user: "<<val->username<<endl;
+    }
+    catch(SocketException& e){
+        cerr <<"[ERROR] doRetr: "<<e.what()<<endl;
+        if(dataMaster != nullptr){
+            dataMaster->close();
+            delete dataMaster;
+            dataMaster = nullptr;
+        }
+        isPasvMode =false;
+        string mesg = "426 Connection closed; transfer aborted\r\n";
+        slave.send(mesg.c_str(), (int)mesg.length());
+}
+}
+
 void ftpSession::doQuit(string cmd_argv[], int cmd_argc) {
     string mesg = "221 Goodbye\r\n";
     slave.send(mesg.c_str(), (int)mesg.length());

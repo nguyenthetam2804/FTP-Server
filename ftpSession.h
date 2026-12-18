@@ -35,6 +35,7 @@ public:
     void doList(string cmd_argv[], int cmd_argc);
     void doType(string cmd_argv[], int cmd_argc);
     void doStor(string cmd_argv[], int cmd_argc);
+    void doRetr(string cmd_argv[], int cmd_argc);
     void doQuit(string cmd_argv[], int cmd_argc);
 };
 
