@@ -9,5 +9,6 @@ class ftpDirectoryAccount{
     static string initUserDirectory(const string& username);
     static string getDirectoryList(const string& userRoot);
     static bool isSafePath(const string& subPath);
+    static bool resolveSafeFilePath(const string& userRoot, const string& relativePath, string& outFullPath);
 };
 #endif
